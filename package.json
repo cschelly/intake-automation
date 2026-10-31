@@ -1,0 +1,25 @@
+{
+  "name": "cleaning-intake-automation",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "n8n:install": "node scripts/install-n8n.mjs",
+    "n8n:setup": "node scripts/n8n.mjs setup",
+    "n8n:start": "node scripts/n8n.mjs start",
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:workflow": "node scripts/workflow-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "next": "16.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

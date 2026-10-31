@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sessionToken } from '../src/auth.mjs';
+import { createIntake } from '../src/intake.mjs';
+import { createAssistant } from '../src/assistant.mjs';
+import { workflowStep } from '../src/workflow.mjs';
+import { GET, POST } from '../app/api/intake/route.js';
+
+test('HTTP boundary captures, deduplicates, lists audit and reviews without sending', async t => {
+  const originalFetch = globalThis.fetch;
+  const previousUrl = process.env.N8N_WEBHOOK_URL;
+  const previousToken = process.env.WORKFLOW_TOKEN;
+  process.env.N8N_WEBHOOK_URL = 'http://n8n.test/webhook/intake';
+  process.env.WORKFLOW_TOKEN = 'test-token';
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, process.env.N8N_WEBHOOK_URL);
+    let state = { input: JSON.parse(options.body) };
+    for (const step of ['faq', 'capture', 'draft', 'queue', 'export']) state = await workflowStep(step, state, globalThis.cleaningIntake, createAssistant({ demo: true }));
+    return Response.json(state);
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (previousUrl === undefined) delete process.env.N8N_WEBHOOK_URL; else process.env.N8N_WEBHOOK_URL = previousUrl;
+    if (previousToken === undefined) delete process.env.WORKFLOW_TOKEN; else process.env.WORKFLOW_TOKEN = previousToken;
+  });
+  const previousMode = process.env.DEMO_MODE;
+  process.env.DEMO_MODE = 'true';
+  process.env.DEMO_SEED = 'false';
+  t.after(() => delete process.env.DEMO_SEED);
+  const cookie = 'owner_session=' + sessionToken();
+  t.after(() => { if (previousMode === undefined) delete process.env.DEMO_MODE; else process.env.DEMO_MODE = previousMode; });
+  const exported = new Map();
+  globalThis.cleaningIntake = createIntake({ sync: async () => {}, syncAll: async records => { for (const record of records) exported.set(record.id, record); } });
+  t.after(() => { globalThis.cleaningIntake.close(); delete globalThis.cleaningIntake; });
+  const post = body => POST(new Request('http://localhost:3000/api/intake', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(body) }));
+  const fields = { action: 'lead', name: 'Alex', email: 'alex@example.com', details: 'Weekly cleaning' };
+  const lead = await (await post(fields)).json();
+  assert.equal(lead.duplicate, false);
+  assert.equal((await (await post(fields)).json()).duplicate, true);
+  assert.equal((await post({ ...fields, email: 'invalid' })).status, 400);
+  assert.equal(lead.saved, true);
+  assert.equal(lead.lead, undefined);
+  const draft = globalThis.cleaningIntake.snapshot().drafts[0];
+  assert.equal((await (await post({ action: 'review', id: draft.id, decision: 'approved' })).json()).state, 'approved');
+  const snapshot = await (await GET(new Request('http://localhost/api/intake', { headers: { cookie } }))).json();
+  assert.equal(snapshot.leads.length, 1);
+  assert.ok(snapshot.events.some(event => event.type === 'draft.approved'));
+  assert.equal((await post({ action: 'faq', question: 'Supplies?' })).status, 200);
+  assert.ok(globalThis.cleaningIntake.snapshot().events.some(event => event.type === 'faq.answered'));
+  assert.equal(snapshot.drafts.length, 1);
+  assert.ok([...exported.values()].some(record => record.kind === 'lead'));
+  assert.ok([...exported.values()].some(record => record.kind === 'draft' && record.data.state === 'pending_approval'));
+  assert.ok([...exported.values()].some(record => record.kind === 'draft' && record.data.state === 'approved'));
+  for (const type of ['faq.answered', 'lead.created', 'lead.dedupe_checked', 'draft.pending_approval', 'draft.approved']) assert.ok([...exported.values()].some(record => record.data.type === type), `Missing exported demo event: ${type}`);
+  const foreign = new Request('http://localhost:3000/api/intake', { method: 'POST', headers: { origin: 'https://other.example' }, body: JSON.stringify(fields) });
+  assert.equal((await POST(foreign)).status, 403);
+});

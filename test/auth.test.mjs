@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sessionToken, validSession, DEMO_EMAIL, DEMO_PASSWORD } from '../src/auth.mjs';
+import { POST as login, DELETE as logout } from '../app/api/session/route.js';
+import { GET, POST } from '../app/api/intake/route.js';
+test('owner data and actions require login; sessions reject tampering and logout clears cookie', async () => {
+  process.env.DEMO_MODE = 'true';
+  assert.equal((await GET(new Request('http://localhost/api/intake'))).status, 401);
+  for (const action of ['review', 'sync']) assert.equal((await POST(new Request('http://localhost/api/intake', { method: 'POST', body: JSON.stringify({ action }) }))).status, 401);
+  const request = password => new Request('http://localhost/api/session', { method: 'POST', body: JSON.stringify({ email: DEMO_EMAIL, password }) });
+  assert.equal((await login(request('wrong'))).status, 401);
+  const result = await login(request(DEMO_PASSWORD));
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  const token = sessionToken();
+  assert.equal(validSession(token), true);
+  assert.equal(validSession(token + 'x'), false);
+  assert.equal(validSession('0.bad'), false);
+  assert.equal(validSession(Date.now() + 60000 + '.' + 'é'.repeat(64)), false);
+  assert.match((await logout(request(''))).headers.get('set-cookie'), /Max-Age=0/);
+});
