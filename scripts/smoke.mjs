@@ -26,9 +26,13 @@ const lead = snapshot.leads.find(lead => lead.email === email);
 const draft = snapshot.drafts.find(draft => draft.leadId === lead.id);
 assert.equal(draft.state, 'pending_approval');
 assert.equal((await post({ action: 'review', id: draft.id, decision: 'approved' }, true)).state, 'approved');
+const triaged = await post({ action: 'update-request', id: lead.id, cleanerId: 'maya', stage: 'won', amountCents: 18000, note: 'Demo handoff to Maya' }, true);
+assert.equal(triaged.stage, 'won');
+assert.equal(triaged.cleanerId, 'maya');
+assert.equal(triaged.amountCents, 18000);
 const after = await (await fetch(`${base}/api/intake`, { headers: { cookie } })).json();
 const businessEvents = after.events.filter(event => event.leadId === lead.id || event.email === email || event.question === question);
-for (const type of ['faq.answered', 'lead.created', 'lead.dedupe_checked', 'draft.pending_approval', 'draft.approved']) assert.ok(businessEvents.some(event => event.type === type), `Missing ${type}`);
+for (const type of ['faq.answered', 'lead.created', 'lead.dedupe_checked', 'draft.pending_approval', 'draft.approved', 'lead.updated']) assert.ok(businessEvents.some(event => event.type === type), `Missing ${type}`);
 if (process.env.DEMO_MODE === 'true') {
   const mirror = createStore(process.env.DEMO_SHEETS_PATH || 'data/demo-sheets.sqlite');
   try {

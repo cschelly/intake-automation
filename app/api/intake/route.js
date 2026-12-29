@@ -21,7 +21,7 @@ export async function POST(request) {
     if (Buffer.byteLength(text) > 8192) return Response.json({ error: 'Request too large.' }, { status: 413 });
     const body = JSON.parse(text);
     if (!body || typeof body !== 'object') throw new Error('Invalid request');
-    if (['review', 'sync'].includes(body.action) && !ownerRequest(request)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (['review', 'sync', 'update-request'].includes(body.action) && !ownerRequest(request)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (['faq', 'lead'].includes(body.action) && !allowPublicRequest()) return Response.json({ error: 'The demo is busy. Please try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
     const intake = getIntake();
     const run = async input => {
@@ -31,6 +31,7 @@ export async function POST(request) {
       return { ...result, sheetExport: await intake.exportSnapshot() };
     };
     const reply = async result => Response.json({ ...result, sheetExport: await intake.exportSnapshot() });
+    if (body.action === 'update-request') return reply(intake.updateRequest(body.id, body));
     if (body.action === 'sync') return Response.json(await intake.exportSnapshot());
     if (body.action === 'lead') {
       validateLead(body);

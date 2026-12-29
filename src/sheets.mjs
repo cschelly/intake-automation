@@ -3,7 +3,7 @@ import { createStore } from './store.mjs';
 // Immutable records avoid stale retries overwriting a newer draft decision.
 export function sheetRecords(snapshot) {
   return [
-    ...snapshot.leads.map(lead => ({ id: `lead:${lead.id}`, kind: 'lead', data: { id: lead.id, name: lead.name, email: lead.email, details: lead.details } })),
+    ...snapshot.leads.map(lead => ({ id: lead.revision ? `lead:${lead.id}:${lead.revision}` : `lead:${lead.id}`, kind: 'lead', data: { id: lead.id, name: lead.name, email: lead.email, details: lead.details, cleanerId: lead.cleanerId ?? null, stage: lead.stage || 'new', amountCents: lead.amountCents || 0, note: lead.note || '' } })),
     ...snapshot.drafts.map(draft => ({ id: `draft:${draft.id}:${draft.state}`, kind: 'draft', data: draft })),
     ...snapshot.events.map(event => ({ id: `event:${event.id}`, kind: 'audit', data: event }))
   ];

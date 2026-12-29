@@ -4,9 +4,22 @@ import { resolve } from 'node:path';
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 const token = process.env.WORKFLOW_TOKEN;
-if (!token) throw new Error('Set WORKFLOW_TOKEN in .env.local first.');
+if (process.env.DEMO_MODE !== 'false') {
+  if (!process.argv.includes('--demo-workflow')) {
+    console.log('Demo mode: n8n is optional and is not started. Run npm run demo to open the site and owner dashboard.');
+    console.log('For the optional n8n walkthrough, use npm run n8n:setup -- --demo-workflow and npm run n8n:start -- --demo-workflow.');
+    process.exit(0);
+  }
+  console.log('Starting the explicitly requested optional demo workflow.');
+}
+if (!token) { console.error('Set WORKFLOW_TOKEN in .env.local before using the optional n8n workflow.'); process.exit(1); }
 const executable = resolve('.local/n8n/node_modules/n8n/bin/n8n');
-if (!existsSync(executable)) throw new Error('Install n8n first: npm run n8n:install');
+if (!existsSync(executable)) {
+  console.error('The optional n8n runtime is not installed on this computer.');
+  console.error('The demo needs only npm install and npm run demo.');
+  console.error('To use n8n: npm run n8n:install, then n8n:setup and n8n:start.');
+  process.exit(1);
+}
 const env = {
   ...process.env,
   N8N_USER_FOLDER: resolve('.local/n8n-state'),
@@ -34,5 +47,5 @@ if (process.argv[2] === 'setup') {
 } else if (process.argv[2] === 'start') {
   const child = spawn(process.execPath, [executable, 'start'], { env, stdio: 'inherit' });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-  child.on('exit', code => process.exit(code || 0));
+  child.on('exit', code => process.exit(code ?? 1));
 } else throw new Error('Use setup or start.');

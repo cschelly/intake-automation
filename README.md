@@ -4,12 +4,12 @@ A fictional residential cleaning company with a customer website and a separate 
 
 ## Run locally
 
-Node.js 22.13+ is required.
+Node.js 22.13+ is required for the website. `npm run demo` explicitly forces simulated mode, even if your shell or `.env.local` says otherwise. No n8n install or API keys are needed.
 
 ```sh
 npm install
 cp .env.example .env.local
-npm run dev
+npm run demo
 ```
 
 Customer site: http://127.0.0.1:3000/
@@ -68,3 +68,23 @@ See `ACCEPTANCE.md` for requirement-by-requirement evidence and the remaining li
 ![Tidyhome demo walkthrough](demo/tidyhome-demo.gif)
 
 A short screenshot-based GIF of the customer assistant, sample inquiry, owner login, approval queue, and audit trail. All data is fictional; approval never sends a message.
+
+## Search and AI discovery
+
+Set `SITE_URL` to the public HTTPS origin (no path) for the production build. Leave it unset in previews: pages are then noindex, `robots.txt` blocks crawling, and the sitemap is empty.
+
+The build provides page titles and descriptions, a canonical URL, a social card, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, and WebSite, WebApplication, and FAQPage JSON-LD. Tidyhome is fictional, so the structured data describes the demo and never claims a real local business. The owner workspace is always noindex.
+
+Titles, descriptions, and the “About this demo” answers live in `src/seo.mjs`; the page, the JSON-LD, and `llms.txt` all read from it. `llms.txt` is optional, and Google Search ignores it. Indexing and rankings are not guaranteed.
+
+## Owner triage and sales
+
+Expand a request to assign one of the three fictional house cleaners, set its stage (new, contacted, quoted, won, or lost), enter a quote/sale value, and add an internal handoff note. Use the stage buttons, search, and cleaner filter to triage the inbox. Cleaner cards show active assignments and link back to their filtered requests. No notifications or appointments are created.
+
+**Total sales** counts distinct requests currently marked won. **Won value** sums their USD values; it is not payments collected. A won request requires a positive value. Editing a won request updates that single sale; moving it to another stage removes it from the totals. Follow-up approval remains independent and never marks a sale. All edits are authenticated, persisted, and audited with before/after values. Sheet exports use immutable lead-revision records to preserve handoff and sales changes.
+
+The audit log at the bottom starts collapsed. Expand it for history and sheet-export recovery. Preview images are located in `demo/`. The refreshed walkthrough GIF covers customer intake, owner login, sales metrics, cleaner handoff controls, six-request pagination, approval tabs, and the collapsed/expanded audit log.
+
+## If n8n reports “Install n8n first”
+
+This was the optional workflow launcher looking for `.local/n8n`, which is intentionally excluded from Git. It was not a Next.js build error. For the portfolio, run only `npm install` and `npm run demo`. The n8n setup/start scripts now exit cleanly with guidance in demo mode, even when n8n is absent. For an optional demo workflow test, first install it with `npm run n8n:install`, then run `npm run n8n:setup -- --demo-workflow` and `npm run n8n:start -- --demo-workflow`. Live-mode workflow setup still requires its documented credentials and runtime.

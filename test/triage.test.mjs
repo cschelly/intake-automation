@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createIntake } from '../src/intake.mjs';
+import { createStore } from '../src/store.mjs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+test('assignment, won value and notes persist; editing a sale does not create another lead', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tidy-triage-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'intake.sqlite');
+  let app = createIntake({ store: createStore(path), sync: async () => {} });
+  const { lead } = await app.captureLead({ name: 'Demo', email: 'triage@example.com' });
+  const update = { cleanerId: 'maya', stage: 'won', amountCents: 24500, note: '  Bring supplies  ' };
+  app.updateRequest(lead.id, update);
+  app.updateRequest(lead.id, { ...update, note: 'Bring supplies' });
+  assert.equal(app.snapshot().events.filter(event => event.type === 'lead.updated').length, 1);
+  app.close();
+  app = createIntake({ store: createStore(path), sync: async () => {} }); t.after(() => app.close());
+  assert.equal(app.snapshot().leads.length, 1);
+  assert.equal(app.snapshot().leads[0].stage, 'won');
+  assert.equal(app.snapshot().leads[0].amountCents, 24500);
+  app.updateRequest(lead.id, { ...update, stage: 'lost' });
+  assert.equal(app.snapshot().leads.filter(lead => lead.stage === 'won').length, 0);
+  const event = app.snapshot().events.at(-1);
+  assert.equal(event.before.stage, 'won'); assert.equal(event.after.stage, 'lost');
+});
+test('invalid assignment and sale values fail without mutating state', async t => {
+  const app = createIntake({ sync: async () => {} }); t.after(() => app.close());
+  const { lead } = await app.captureLead({ name: 'Demo', email: 'invalid@example.com' });
+  const valid = { cleanerId: null, stage: 'new', amountCents: 0, note: '' };
+  for (const patch of [{ cleanerId: 'unknown' }, { stage: 'paid' }, { amountCents: -1 }, { amountCents: 1.1 }, { amountCents: 100000001 }, { stage: 'won' }, { note: 'x'.repeat(1001) }]) assert.throws(() => app.updateRequest(lead.id, { ...valid, ...patch }));
+  assert.equal(app.snapshot().events.filter(event => event.type === 'lead.updated').length, 0);
+  assert.throws(() => app.updateRequest('unknown', valid), /Unknown request/);
+});
+test('lead update exports an immutable revision and its audit event', async t => {
+  let exported;
+  const app = createIntake({ sync: async () => {}, syncAll: async records => { exported = records; } }); t.after(() => app.close());
+  const { lead } = await app.captureLead({ name: 'Demo', email: 'export@example.com' });
+  const changed = app.updateRequest(lead.id, { cleanerId: 'riley', stage: 'quoted', amountCents: 15000, note: 'Move-out' });
+  await app.exportSnapshot();
+  assert.ok(exported.some(record => record.id === `lead:${lead.id}:${changed.revision}` && record.data.amountCents === 15000));
+  assert.ok(exported.some(record => record.data.type === 'lead.updated' && record.data.after.cleanerId === 'riley'));
+});
+test('demo n8n commands do not require an installed runtime; live setup reports actionable error', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tidy-n8n-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = new URL('../scripts/n8n.mjs', import.meta.url).pathname;
+  const demo = spawnSync(process.execPath, [script, 'start'], { cwd: dir, env: { ...process.env, DEMO_MODE: 'true' }, encoding: 'utf8' });
+  assert.equal(demo.status, 0); assert.match(demo.stdout, /npm run demo/); assert.doesNotMatch(demo.stderr, /Error:/);
+  const live = spawnSync(process.execPath, [script, 'start'], { cwd: dir, env: { ...process.env, DEMO_MODE: 'false', WORKFLOW_TOKEN: 'test' }, encoding: 'utf8' });
+  assert.equal(live.status, 1); assert.match(live.stderr, /npm run n8n:install/); assert.doesNotMatch(live.stderr, /file:\/\//);
+});

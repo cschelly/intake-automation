@@ -6,7 +6,7 @@ import { GET, POST } from '../app/api/intake/route.js';
 test('owner data and actions require login; sessions reject tampering and logout clears cookie', async () => {
   process.env.DEMO_MODE = 'true';
   assert.equal((await GET(new Request('http://localhost/api/intake'))).status, 401);
-  for (const action of ['review', 'sync']) assert.equal((await POST(new Request('http://localhost/api/intake', { method: 'POST', body: JSON.stringify({ action }) }))).status, 401);
+  for (const action of ['review', 'sync', 'update-request']) assert.equal((await POST(new Request('http://localhost/api/intake', { method: 'POST', body: JSON.stringify({ action }) }))).status, 401);
   const request = password => new Request('http://localhost/api/session', { method: 'POST', body: JSON.stringify({ email: DEMO_EMAIL, password }) });
   assert.equal((await login(request('wrong'))).status, 401);
   const result = await login(request(DEMO_PASSWORD));

@@ -1,3 +1,4 @@
+import { CLEANERS, REQUEST_STAGES } from './team.mjs';
 import { randomUUID } from 'node:crypto';
 import { sheetRecords } from './sheets.mjs';
 import { createStore } from './store.mjs';
@@ -59,6 +60,23 @@ export function createIntake({ sync, syncAll = async () => {}, store = createSto
         return { synced: true };
       }
     },
+    updateRequest(id, { cleanerId, stage, amountCents, note }) {
+      if (cleanerId !== null && !CLEANERS.some(cleaner => cleaner.id === cleanerId)) throw new Error('Choose a valid cleaner or leave unassigned');
+      if (!REQUEST_STAGES.includes(stage)) throw new Error('Invalid request stage');
+      if (!Number.isSafeInteger(amountCents) || amountCents < 0 || amountCents > 100000000) throw new Error('Enter a valid amount up to $1,000,000');
+      if (stage === 'won' && amountCents === 0) throw new Error('Enter the sale value before marking a request won');
+      if (typeof note !== 'string' || note.length > 1000) throw new Error('Notes must be 1000 characters or fewer');
+      return store.transaction(state => {
+        const lead = state.leads.find(item => item.id === id);
+        if (!lead) throw new Error('Unknown request');
+        const before = { cleanerId: lead.cleanerId ?? null, stage: lead.stage || 'new', amountCents: lead.amountCents || 0, note: lead.note || '' };
+        const after = { cleanerId, stage, amountCents, note: note.trim() };
+        if (JSON.stringify(before) === JSON.stringify(after)) return lead;
+        Object.assign(lead, after, { revision: randomUUID() });
+        audit(state, 'lead.updated', { leadId: id, before, after });
+        return lead;
+      });
+    },
     recordFaq(question, answer) {
       if (!question?.trim() || !answer?.trim()) throw new Error('Question and answer required');
       event('faq.answered', { question, answer });
@@ -71,7 +89,7 @@ export function createIntake({ sync, syncAll = async () => {}, store = createSto
         const existing = state.leads.find(lead => lead.email === email);
         audit(state, 'lead.dedupe_checked', { duplicate: Boolean(existing), email });
         if (existing) return { duplicate: true, lead: existing };
-        const lead = { id: randomUUID(), name, email, details: String(input.details ?? '').trim(), syncState: 'pending' };
+        const lead = { id: randomUUID(), name, email, details: String(input.details ?? '').trim(), syncState: 'pending', cleanerId: null, stage: 'new', amountCents: 0, note: '' };
         state.leads.push(lead);
         audit(state, 'lead.created', { leadId: lead.id });
         return { duplicate: false, lead };
