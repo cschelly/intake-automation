@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tidyhome",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": { "node:sqlite": "./worker/no-sqlite.mjs" },
+  "assets": { "directory": "./out", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/owner", "/owner/", "/owner.html"] },
+  "durable_objects": { "bindings": [{ "name": "WORKSPACES", "class_name": "Workspace" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "ratelimits": [{ "name": "DEMO_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }],
+  // Always the simulated demo: no OpenAI or Google Sheets calls.
+  "vars": { "DEMO_MODE": "true", "SIMULATE_SHEETS_FAILURES": "1" },
+  "routes": [{ "pattern": "tidyhome.christinamarie.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

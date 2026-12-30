@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionToken, validSession, DEMO_EMAIL, DEMO_PASSWORD } from '../src/auth.mjs';
-import { POST as login, DELETE as logout } from '../app/api/session/route.js';
-import { GET, POST } from '../app/api/intake/route.js';
+import { POST as login, DELETE as logout } from '../app/api/session/route.node.js';
+import { GET, POST } from '../app/api/intake/route.node.js';
 test('owner data and actions require login; sessions reject tampering and logout clears cookie', async () => {
   process.env.DEMO_MODE = 'true';
   assert.equal((await GET(new Request('http://localhost/api/intake'))).status, 401);

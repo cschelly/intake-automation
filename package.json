@@ -13,7 +13,8 @@
     "n8n:start": "node scripts/n8n.mjs start",
     "test:smoke": "node scripts/smoke.mjs",
     "test:workflow": "node scripts/workflow-smoke.mjs",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "preview": "WORKERS_CI=1 next build && wrangler dev --port 4500"
   },
   "engines": {
     "node": ">=22.13"
@@ -22,5 +23,11 @@
     "next": "^16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

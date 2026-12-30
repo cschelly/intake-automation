@@ -4,7 +4,7 @@ import { sessionToken } from '../src/auth.mjs';
 import { createIntake } from '../src/intake.mjs';
 import { createAssistant } from '../src/assistant.mjs';
 import { workflowStep } from '../src/workflow.mjs';
-import { GET, POST } from '../app/api/intake/route.js';
+import { GET, POST } from '../app/api/intake/route.node.js';
 
 test('HTTP boundary captures, deduplicates, lists audit and reviews without sending', async t => {
   const originalFetch = globalThis.fetch;

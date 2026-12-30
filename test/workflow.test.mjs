@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { workflowStep, authorized } from '../src/workflow.mjs';
 import { createIntake } from '../src/intake.mjs';
 import { createAssistant } from '../src/assistant.mjs';
-import { POST } from '../app/api/workflow/route.js';
+import { POST } from '../app/api/workflow/route.node.js';
 
 test('workflow stages answer FAQs and queue deduplicated drafts without approval', async t => {
   const intake = createIntake({ sync: async () => {} }); t.after(() => intake.close());

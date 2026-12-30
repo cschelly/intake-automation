@@ -23,6 +23,12 @@ Portfolio demo credentials to share:
 
 The portfolio intentionally stays in `DEMO_MODE=true`, per the final scope decision. It uses suggested FAQ buttons, custom chat with prewritten replies, simulated follow-up drafts, and local sheet writes. It never calls OpenAI or Google Sheets, even if credentials are present. Public FAQ/lead requests share a bounded process-wide budget of 120 requests/minute and an 8 KiB JSON limit. It runs without n8n or external credentials. Fictional leads and drafts are seeded once into the local SQLite database. Public submissions add sample inquiries to that same demo workspace. Use sample details only.
 
+## Live demo on Cloudflare
+
+The hosted demo runs at https://tidyhome.christinamarie.dev as static pages plus a Cloudflare Worker (`worker/index.mjs`) that serves the same API as the Next.js routes (`src/api.mjs`). Each visitor gets a private workspace in its own Durable Object, linked to a cookie and deleted after a day, so nobody sees what another visitor typed. Requests are limited to 60 a minute per IP address, and the hosted demo is always simulated.
+
+`npm run preview` builds and runs that version locally, and `node scripts/cloudflare-smoke.mjs` checks it. To host your own copy, change the domain in `wrangler.jsonc` and `src/seo.mjs`, then connect the repository in Cloudflare with build command `npm run build` and deploy command `npx wrangler deploy`.
+
 ## Owner access and approval
 
 The server validates a signed, expiring, HttpOnly, SameSite=Strict cookie before rendering `/owner`, returning owner data, or accepting review/export actions. Cookies use Secure on HTTPS. Login has a bounded per-process throttle; logout clears the cookie. Set a random `SESSION_SECRET` for stable sessions across server restarts. The public demo login is intentionally shareable and must only expose dummy data. For private use, set `OWNER_EMAIL`, `OWNER_PASSWORD`, and `SESSION_SECRET` and use HTTPS. This local portfolio app is not a multi-tenant production deployment.

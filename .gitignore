@@ -9,3 +9,5 @@ data/
 ACCEPTANCE.md
 PORTFOLIO.md
 
+/.wrangler/
+/out/

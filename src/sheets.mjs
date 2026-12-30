@@ -9,8 +9,7 @@ export function sheetRecords(snapshot) {
   ];
 }
 
-export function createSheets({ demo = process.env.DEMO_MODE === 'true', url = process.env.GOOGLE_SHEETS_WEBHOOK_URL, token = process.env.GOOGLE_SHEETS_TOKEN, demoPath = process.env.DEMO_SHEETS_PATH || 'data/demo-sheets.sqlite', failures = Number(process.env.SIMULATE_SHEETS_FAILURES || 0), fetchImpl = fetch } = {}) {
-  const mirror = demo ? createStore(demoPath) : null;
+export function createSheets({ demo = process.env.DEMO_MODE === 'true', url = process.env.GOOGLE_SHEETS_WEBHOOK_URL, token = process.env.GOOGLE_SHEETS_TOKEN, demoPath = process.env.DEMO_SHEETS_PATH || 'data/demo-sheets.sqlite', mirror = demo ? createStore(demoPath) : null, failures = Number(process.env.SIMULATE_SHEETS_FAILURES || 0), fetchImpl = fetch } = {}) {
   let remainingFailures = failures;
   return {
     async write(records) {
